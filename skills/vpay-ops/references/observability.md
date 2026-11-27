@@ -1,6 +1,6 @@
-# Observability: two ports, thirteen names, and no scraper
+# Observability: two ports, twenty-one names, an optional OTLP export, and no scraper
 
-_Verified against vpay `a33aac61` (2026-09-29) for the queue-age gauge note, and against `82a68f4e` (2026-10-23) plus the pull request that adds the 2026-10-23 Notch Pay sandbox verification page for the `notchpay` sentence in the `vpay_callback_endpoint_checks_total` row, restamped with its merge, and against `9499f09d` plus the pull request that adds `docs/status/verification/2026-10-23-notchpay-defaults-and-wrong-network.md` for the `off` bullet under `VpayCallbackEndpointUnconfirmed`, restamped with its merge; the rest of this page was last read at `d3a8810b` (2026-09-16). Version-sensitive claims
+_Verified against vpay `a33aac61` (2026-09-29) for the queue-age gauge note, and against `82a68f4e` (2026-10-23) plus the pull request that adds the 2026-10-23 Notch Pay sandbox verification page for the `notchpay` sentence in the `vpay_callback_endpoint_checks_total` row, restamped with its merge, and against `9499f09d` plus the pull request that adds `docs/status/verification/2026-10-23-notchpay-defaults-and-wrong-network.md` for the `off` bullet under `VpayCallbackEndpointUnconfirmed`, restamped with its merge, and for the OpenTelemetry sections and the six rows added with them (vpay ANR-1168, ADR-0039: pull request linked from this one, restamped with its merge; unmerged until then, so every claim about `vpay-telemetry` is about that branch); the rest of this page was last read at `d3a8810b` (2026-09-16). Version-sensitive claims
 carry the date they became true — see [VERSIONING.md](https://github.com/vaam-apps/vpay-skills/blob/main/VERSIONING.md)._
 
 **Nothing has ever scraped any of this.** The series exist; the alerts on them
@@ -40,9 +40,10 @@ recorder**; each binary installs exactly one recorder, beside its rustls
 provider. All thirteen have a live seam; `docs/status.md` names the seam for
 each. **Fourteen since 2026-10-22**: RFC-0013 added
 `vpay_callback_endpoint_checks_total`. **Fifteen since 2026-10-23**: RFC-0014
-added `vpay_provider_callbacks_total` (last row). The heading keeps
-"thirteen", as vpay's `docs/flows/deployment.md` § 6a does, so links to it
-keep working.
+added `vpay_provider_callbacks_total`. **Twenty-one with the OpenTelemetry
+export (vpay ADR-0039, ANR-1168; on that branch until it merges)**: the last
+four rows below. The heading keeps "thirteen", as vpay's
+`docs/flows/deployment.md` § 6a does, so links to it keep working.
 
 | Metric                                                                   | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,6 +57,9 @@ keep working.
 | `vpay_account_holder_lookups_total`                                      | once per `GET /v1/account_holders`, on **every** path including refusals. Its `outcome` label is the only thing that tells `found` from `not_found`, which are both `200` — and **no label on it carries the number looked up or the name returned**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `vpay_callback_endpoint_checks_total`                                    | once per rail per `ensure_callbacks` pass (worker job or `vpay-server callbacks ensure`), labelled `provider` and `state`: `present`, `created`, `drifted`, `foreign`, `missing`, `locked`, `failed`. **A counter, not a gauge**: the singleton runs on whichever worker claims it, so a per-process gauge would keep each process's last answer. `present` and `created` are healthy, and so is an occasional `locked`. On `notchpay` they mean "listed", not "delivering": since 2026-10-23 the sandbox is known to store `url: null` for an endpoint created by API and to deliver nothing to it (the `vpay-notchpay` skill). `missing` and `failed` mean callbacks may not be arriving, and the rail's charges settle by polling alone; `drifted` means some event types are not subscribed; `foreign` means they arrive through an endpoint vpay did not create |
 | `vpay_provider_callbacks_total`                                          | once per rail callback that names a charge this deployment holds, by `vpay_api::provider_callback`, labelled `provider` and `verdict`: `verified`, `verified_previous` (matched only the previous signing secret: a rotation in flight; remove the previous secret when it stops increasing), `invalid`, `not_checked`, `no_secret`, `unavailable` (RFC-0014, 2026-10-23; `verified_previous` from its security review the same day). `invalid` and `unavailable` did not pull the poll forward. **`invalid` with no `verified` beside it is this deployment's own signing secret gone stale** (rotated in the provider's dashboard, not in the Secret); `invalid` beside `verified` is someone sending forgeries. A body that does not parse and an unknown reference are not counted. No alert rule reads it yet                                                   |
+| `vpay_webhook_deliveries_pending`, `vpay_webhook_oldest_pending_overdue_seconds` | the delivery backlog, gauges sampled once a minute by the **worker** from the partial index `webhook_deliveries_live_idx`. **A failed read writes nothing** (a stale series, never a zero). The overdue age is **clamped at zero**: a retry rung in the future is pending, not late. Unlike the job-queue gauge above, never negative |
+| `vpay_db_pool_connections{state}`, `vpay_db_pool_max_connections`        | **this process's** pool (`state` is `idle` or `in_use`), read from the pool's counters with no round trip, by the worker's gauge loop and by a task in serve mode. A sum across pods is the deployment's connection count |
+| `vpay_telemetry_exports_total{signal,result}`, `vpay_telemetry_dropped_total{signal}` | the OTLP exporter's own counters. **They do not exist when telemetry is off**: absence is the truth, not a zero |
 
 That last constraint generalises: if you add a metric on a path that touches
 personal data, the label set is part of the privacy review
@@ -222,14 +226,40 @@ idempotency key is never echoed past an 8-character hint, in the log only.
 error logged while serving a request carries it
 (`an_error_logged_while_serving_a_request_carries_the_request_id`).
 
-## Traces are deliberately absent
+## Traces and OTLP: off unless a collector is configured
+
+_On vpay's branch `claude/anr-1168-otel` until it merges (ADR-0039, 2026-11-27); before that this section said traces were deliberately absent, which was true of every build before it._
 
 Step-6 decision (6) chose `metrics` + `metrics-exporter-prometheus` over the
-OpenTelemetry SDK and **deleted the unused `opentelemetry` pin rather than
-keeping it "for later"**.
+OpenTelemetry SDK. ADR-0039 reverses that **in part**: `/metrics` is unchanged,
+and `vpay-server` in `serve` and `worker` mode **also** exports over OTLP/HTTP
+JSON through the `vpay-telemetry` crate, **only when
+`OTEL_EXPORTER_OTLP_ENDPOINT` (or a signal's own endpoint) is set**. With none,
+nothing is built. One-shot `staff` and `callbacks` commands never export.
 
-> A slow request can be seen in `vpay_http_request_duration_seconds` and
-> **cannot be decomposed**; JSON logs carrying a request id on every event are
-> the correlation mechanism until an OTLP decision is made.
+- **Metrics:** `meter::Fanout` is the process's one `metrics` recorder:
+  Prometheus first, the OpenTelemetry bridge second. The bridge forwards only
+  the names of `vpay_core::metrics::ALL` and the label keys of `LABELS`, so a
+  label added for the listener does not reach the collector by accident.
+- **Spans:** one server span per HTTP request, with **four** fields:
+  `http.request.method`, `http.route` (the pattern), `http.response.status_code`
+  and `vpay.auth.method`. `path`, `request_id`, events, links and status messages
+  never leave; an inbound `traceparent` is never read.
+- **Logs:** `INFO`-and-above events of `vpay*` targets, **message of letters
+  only**; most of vpay's lines carry ids and are exported as `redacted`. Do not
+  read an empty log panel as a quiet system.
+- **Configuration is strict.** `VPAY_OTEL_HEADERS_FILE` carries credential
+  headers (never `OTEL_EXPORTER_OTLP_HEADERS`), and every `OTEL_*` variable the
+  SDK would obey silently (per-signal compression, temporality preference, span
+  event and link limits, ...) is refused at start with exit 78.
+- **Dashboards** are Grafana JSON generated by `tools/dashboards/*.py`
+  (`just dashboards`; `just dashboards-check` is the drift check). Edit the
+  script, never the JSON.
+- **Honesty:** the rail panels count calls to the host a rail is configured
+  with. A stub host reports like a live rail; `docs/status.md` says which rails
+  have been called live. No panel says a rail works. Payment-intent counts by
+  state are **not** exported (no index to count by).
+- **Never run** against a real collector, Grafana or OpenObserve.
 
-Adding tracing is an ADR-level decision, not a dependency you add in passing.
+Adding a span for a worker job or a rail call is a change to `vpay-telemetry`'s
+allowlist (`filter::FIELDS`) and its tests, not a dependency you add in passing.
