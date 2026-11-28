@@ -174,8 +174,10 @@ publishes the chart itself to GHCR (added 2026-09-19; ~~never run~~ run twice on
 
 Two listeners. `/livez` and `/metrics` on `--observability-bind` (default
 `0.0.0.0:9090`, on **both** modes); `/healthz` stays on `--bind` and stays the
-readiness probe. Thirteen metric names, all emitted, **none ever scraped**.
-Traces are deliberately absent. Depth:
+readiness probe. Twenty-one metric names, all emitted, **none ever scraped**.
+Since 2026-11-27 an optional OTLP export (metrics, one span per request, plain-worded
+logs) exists, off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, with three generated
+Grafana dashboards; it has never run against a real collector. Depth:
 [references/observability.md](references/observability.md).
 
 ## The MTN currency note — do not misread it

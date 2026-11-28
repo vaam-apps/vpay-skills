@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-28 - vpay#426 and vpay#428 (OpenTelemetry export, series cap, instance id)
+
+- **`vpay-ops`:** `references/observability.md` and `SKILL.md` now say what vpay
+  `7a9fee5` does: twenty-one metric names, an optional OTLP export (metrics, one
+  span per HTTP request, plain-worded logs) that is off unless an endpoint is
+  set, the 4096-series cap with its dropped counter, `service.instance.id`
+  resolution, parallel shutdown with a two-second drop flush, the privacy
+  inventory's `traces` row, and the generated dashboards. Not built, and said
+  so: spans for jobs and rail calls, and the chart's wiring. `expected_suites` is cited
+  (`vpay-tooling/references/recipes.md`, `vpay-provider-adapters/references/adding-a-rail.md`)
+  but vpay#429 and #430 are not on vpay `master` at `7a9fee5`, so those pages
+  are left for the change that merges them.
+
 ## 2026-11-17 (review fixes) — vpay#405 merged, `batch4` is vpay#406
 
 - **`vpay-tooling`:** vpay#405 merged as `9580c2d8`. `SKILL.md` and
