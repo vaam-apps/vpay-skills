@@ -1,6 +1,6 @@
 # The recipe inventory
 
-_Verified against vpay `67c90ea5` (2026-09-20), except § Helm, re-read against `87166eaf` (2026-10-09), and the `expected_suites` census, the Cypress spec list, the demo-stack traps, the `gen-demo-keys` row and the `.env.live` paragraph, re-read against `10f42747` (2026-10-30). Version-sensitive claims
+_Verified against vpay `67c90ea5` (2026-09-20), except § Helm, re-read against `87166eaf` (2026-10-09), and the `expected_suites` census, the Cypress spec list, the demo-stack traps, the `gen-demo-keys` row and the `.env.live` paragraph, re-read against `10f42747` (2026-10-30), and the `expected_suites` census against `fef91ebc` (2026-11-28). Version-sensitive claims
 carry the date they became true — see [VERSIONING.md](https://github.com/vaam-apps/vpay-skills/blob/main/VERSIONING.md)._
 
 `justfile` is 4 704 lines, two-thirds of them comment (2026-09-16).
@@ -97,8 +97,8 @@ shape on the TypeScript side — it declares a `compat` script and no `test`
 script, so `pnpm -r test` skips it.
 
 **The census `verify-ignored` enforces** (variables in `justfile`, read with
-`just --evaluate`): `expected_suites` = **58 test binaries at vpay `10f42747`
-(2026-10-30)** (`justfile` line 3226; ~~55 at `f885170c` (2026-10-27)~~). It was 48 when this sentence was first written, 51 on `master` at
+`just --evaluate`): `expected_suites` = **63 test binaries at vpay `fef91ebc`
+(2026-11-28)** (`justfile` line 3269; ~~58 at `10f42747` (2026-10-30)~~). It was 48 when this sentence was first written, 51 on `master` at
 `b8be107`, 52 with the Notch Pay adapter (2026-10-20), and 53 at `d14cbe9`, where
 the Notch Pay sandbox probe's unit tests became one. On 2026-10-26 and
 2026-10-27 it moved four times:
@@ -116,6 +116,10 @@ deleted:
   not in `just verify`'s eighteen;
 - 56 → 58 with `staff_sso.rs` and `staff_sso_keycloak.rs` (VPA-4, vpay#391,
   2026-10-30; the second boots a real Keycloak container).
+
+**Corrected 2026-11-28:** 58 → 63 by `fef91ebc`. The last four are
+`vpay-telemetry`'s binaries (`vpay-telemetry`, `::dashboards`, `::export` and
+`::hang`; vpay#429, which raised the variable from 59 to 63).
 
 The `justfile` comment above the variable carries each move. `expected_ignored` =
 0, `min_tests` = 1080 (a floor, deliberately set under the measured count —

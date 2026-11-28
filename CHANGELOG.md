@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-28 - vpay#429 (`expected_suites` 59 to 63)
+
+- **`vpay-tooling`:** `references/recipes.md` says `expected_suites` = 63 at vpay
+  `fef91ebc` (`justfile` line 3269), the last four being `vpay-telemetry`'s test
+  binaries (`::dashboards`, `::export`, `::hang` and the crate's own). The rule
+  "adding a test binary means bumping `expected_suites`" is unchanged, and
+  `vpay-provider-adapters/references/adding-a-rail.md` states only that rule, so
+  it needed no change.
+
 ## 2026-11-28 - vpay#426 and vpay#428 (OpenTelemetry export, series cap, instance id)
 
 - **`vpay-ops`:** `references/observability.md` and `SKILL.md` now say what vpay
