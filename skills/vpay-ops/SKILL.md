@@ -195,3 +195,12 @@ makes the demo shop's MTN button payable.
 
 Configuration either way — never a code branch. Amounts against a EUR profile
 are notional; no FX happens and none is implied.
+
+- [references/configuration-providerhost.md](references/configuration-providerhost.md) — continues `references/configuration.md`: ProviderHost.
+- [references/configuration-auth-which-ways-in.md](references/configuration-auth-which-ways-in.md) — continues `references/configuration.md`: auth: — which ways in a deployment permits (since 2026-10-27).
+
+- [references/deployment-publishing-the-chart-to.md](references/deployment-publishing-the-chart-to.md) — continues `references/deployment.md`: Publishing the chart to GHCR — added 2026-09-19; ran for real on 2026-09-20.
+- [references/deployment-surfaces-one-image-two.md](references/deployment-surfaces-one-image-two.md) — continues `references/deployment.md`: Surfaces: one image, two tiers (ADR-0022, 2026-09-16).
+- [references/deployment-the-checkout-page-needs.md](references/deployment-the-checkout-page-needs.md) — continues `references/deployment.md`: The checkout page needs two API URLs, and a third thing outside the chart.
+
+- [references/observability-alert-rules.md](references/observability-alert-rules.md) — continues `references/observability.md`: Alert rules.
