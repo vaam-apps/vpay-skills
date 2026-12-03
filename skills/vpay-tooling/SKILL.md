@@ -161,87 +161,11 @@ needs the network.
 
 ## Lockstep bumps
 
-Change one of these and the other must move in the **same commit**.
-
-| If you change                                                                                               | You must also change                                                                                                                                                                                       | Enforced by                                 |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `rust-toolchain.toml` `channel`                                                                             | `backends/Dockerfile`'s `FROM rust:<version>-alpine…`                                                                                                                                                      | `verify-toolchain`                          |
-| `justfile`'s `cratestack_version`                                                                           | `Cargo.toml`'s `cratestack = { package = "cratestack-pg", version = "=…" }`                                                                                                                                | nothing — read `CLAUDE.md`, then check both |
-| `.nvmrc`                                                                                                    | `package.json` `engines.node` (`.npmrc` sets `engine-strict=true`)                                                                                                                                         | `pnpm install --frozen-lockfile` exits 1    |
-| add or drop a **test binary**                                                                               | `expected_suites` in `justfile`                                                                                                                                                                            | `verify-ignored`                            |
-| add a **migration**                                                                                         | run `just migrations-manifest`                                                                                                                                                                             | `verify-migrations`                         |
-| add a migration that **creates a column**                                                                   | an element copy for it in `schemas/privacy-inventory.yaml` (2026-09-18)                                                                                                                                    | `verify-privacy-inventory`                  |
-| add a **row/wire/port type holding a payer identifier, rail failure text, rendered API body or credential** | a hand-written redacting `Debug` (composing `vpay_core::privacy`'s `Secret`/`SafeUrl`) **and** a `debug_protections` entry naming its elements (2026-10-09, #273, RFC-0002 PR 3); never `#[derive(Debug)]` | `verify-privacy-inventory`                  |
-| add an **internal Cargo dependency pin**                                                                    | an `# x-release-please-version` comment on that line, **and** its file in `release-please-config.json`'s `extra-files` as `{"type": "generic", "path": …}` (2026-09-17)                                    | `verify-versions`                           |
-| add a **helm guard**                                                                                        | its name in `helm-check`'s `expected_guards`, its values file in `deploy/helm/vpay/ci/guards/`, and the `fail` in `templates/_validate.tpl`                                                                | `helm-check`                                |
-| add a `NotImplemented` token                                                                                | its declaration in `docs/status.md`                                                                                                                                                                        | `verify-status`                             |
-| add an SDK method                                                                                           | its row in `docs/sdks/parity.md`                                                                                                                                                                           | `verify-sdk-parity`                         |
-| `flutter-toolchain.toml`'s pin                                                                              | nothing — no `verify-*` gate reads it, unlike `rust-toolchain.toml`'s `verify-toolchain`. Its `channel` field is `[user-branch]`, not a clean channel pin, by the file's own admission                     | nothing                                     |
-
-A `cratestack_version` bump (the lockstep row above) is more than the two pins:
-also `vpay-db`'s `cratestack-codec-json`, both `install-cratestack-cli` steps in
-`ci.yml` (pinned to the tag's commit), and the twelve `cratestack-*` entries in
-`Cargo.lock` (`cargo update -p cratestack-pg --precise <version>`), plus,
-since 2026-10-26, the two direct workspace pins `cratestack-cose` and
-`cratestack-core` (VP-2). It is `0.16.0` since 2026-10-26 (vaam-apps/vpay#376),
-with `features = ["postgres", "envelope", "cose", "mcp"]` (`envelope` and `cose`
-from #376, `mcp` from #377 for the merchant MCP endpoint); it was `0.15.0` from
-2026-09-29 (vaam-apps/vpay#259), and `0.12.0` before that. _(This said `0.15.0`
-until 2026-10-27.)_
-
-`verify-toolchain` exists because the drift was measured: with `channel` moved
-to 1.98.0 and the Dockerfile left on 1.95.0, the whole of `just ci` was green.
-CI reads the channel out of `rust-toolchain.toml` with an **anchored `sed`** in
-five jobs, so reformatting that line breaks CI.
+See [references/lockstep-bumps.md](references/lockstep-bumps.md).
 
 ## Flutter, Tauri, `.agents/skills/`, and a dead MSISDN convention
 
-Four facts with no home above, kept short here on purpose — depth is in
-[references/recipes.md](references/recipes.md).
-
-- **Six `*flutter*` recipes** (`install-flutter`, `analyze-flutter`,
-  `test-flutter`, `test-flutter-web`, `test-flutter-e2e`,
-  `test-flutter-emulator`) build and test `vpay_checkout_flutter`
-  (`vpay-sdks` owns what the package does). All six share one
-  `_flutter-preflight` and **none is in `just ci`** (D-M3) — every count
-  quoted for this package is a human running the recipe by hand.
-  `flutter-toolchain.toml` pins Flutter 3.47.2 / Dart 3.13.2, unenforced
-  (see the Lockstep table above).
-- **Four `*-tauri-*` recipes** (`test-tauri-rust`, `clippy-tauri-rust`,
-  `test-tauri-js`, `check-tauri-mobile`) build and test
-  `tauri-plugin-vpay-checkout`, the Tauri v2 payer plugin — **new 2026-09-22,
-  merged as `999a23f9` ([#238](https://github.com/vaam-apps/vpay/pull/238))**,
-  so they are absent from any `master` checkout older than that merge. (This
-  bullet was written while #238 was still unmerged and said so; the caveat
-  came off 2026-09-22, when it merged. The stamp above stays at `67c90ea5`:
-  only this bullet was re-verified against the merge, not the whole page.)
-  All four share one
-  `_tauri-preflight`, and all four pass `--manifest-path` rather than `-p`
-  because the crate is its **own Cargo workspace** (ADR-0023 T2) — the root's
-  `cargo clippy --workspace`, `cargo nextest run --workspace` and `cargo deny`
-  cannot see it at all. **None of the three Rust ones is in `just ci` or
-  `just verify`** (T7: the CI image has no `libwebkit2gtk-4.1-dev`, no Android
-  SDK/NDK and no Xcode), and the justfile's gate tally is unchanged by them
-  (seventeen as of 2026-10-27; eighteen since vpay#397 added a gate that has
-  nothing to do with them). The package's **TypeScript** half is gated regardless:
-  `pnpm-workspace.yaml` names `sdks/tauri/*`, so `lint-web`, `test-web` and
-  `fmt-check-web` reach it with no recipe change. `vpay-sdks` owns what the
-  plugin does; `check-tauri-mobile` needs
-  `rustup target add aarch64-linux-android aarch64-apple-ios` and proves
-  nothing about the Kotlin or the Swift.
-- **`.prettierignore`'s `.agents/skills/` entry** excludes vpay's own
-  vendored agent skills (installed by issue #188 from
-  `cratestack/cratestack-skills`, hash-pinned in vpay's `skills-lock.json`)
-  — a different, unrelated `skills/` from this repository. Reformatting a
-  vendored copy would change the bytes the lock file hashes; do not "fix" a
-  lint complaint under that path.
-- **A hex-suffixed MSISDN no longer steers WireMock** (2026-09-17, #191):
-  server-side phone validation (#186) rejects it before the mock rail is
-  ever asked. `worker_e2e`/`worker_kill9` and `examples/shop`'s demo table
-  now use real, `phonenumber`-valid Cameroon numbers matching
-  `2376[579]\d{7}`. `examples/merchant-demo` followed on 2026-11-17
-  (vaam-apps/vpay#399, verified at `44b19d69`): its three MTN outcomes are
-  `237670000900`/`101`/`102`.
+See [references/flutter-tauri-and-agent-skills.md](references/flutter-tauri-and-agent-skills.md).
 
 ## The SDLC policy pages — what is enforced and what is practice (issue #387, 2026-11-17)
 
@@ -268,11 +192,20 @@ pending) is pending in vpay#406. Trust `pnpm-workspace.yaml` and `deny.toml`. De
   the recipe's greps rather than trusting its header), the both-directions
   gates, and the `<!-- count:KIND ARG… -->` marker convention
   `verify-doc-counts` reads.
+- [references/gates-2-verify-status.md](references/gates-2-verify-status.md) — continues `references/gates.md`: 2. verify-status.
+- [references/gates-11-verify-ui.md](references/gates-11-verify-ui.md) — continues `references/gates.md`: 11. verify-ui.
+- [references/gates-14-verify-privacy-inventory.md](references/gates-14-verify-privacy-inventory.md) — continues `references/gates.md`: 14. verify-privacy-inventory.
+- [references/gates-15-verify-doc-counts.md](references/gates-15-verify-doc-counts.md) — continues `references/gates.md`: 15. verify-doc-counts.
+- [references/gates-verify-citations-a-gate.md](references/gates-verify-citations-a-gate.md) — continues `references/gates.md`: verify-citations — a gate, but not one of the eighteen.
 - [references/recipes.md](references/recipes.md) — the full recipe inventory,
   the compose layering and ports, the demo-stack traps, and the `.env` rules.
+- [references/recipes-end-to-end.md](references/recipes-end-to-end.md) — continues `references/recipes.md`: End to end.
+- [references/recipes-docker-and-the-compose.md](references/recipes-docker-and-the-compose.md) — continues `references/recipes.md`: Docker and the compose stacks.
+- [references/recipes-helm.md](references/recipes-helm.md) — continues `references/recipes.md`: Helm.
 - [references/ci.md](references/ci.md) — the three workflows, `changes` path
   gating, the readiness-poll lore, the `audit-web` retry loop, and the
   testcontainers serialisation in `.config/nextest.toml`.
+- [references/ci-testcontainers-serialisation-confignextesttoml.md](references/ci-testcontainers-serialisation-confignextesttoml.md) — continues `references/ci.md`: Testcontainers serialisation — .config/nextest.toml.
 - [references/sdlc.md](references/sdlc.md) — `docs/flows/sdlc.md` and
   `docs/flows/emergency-changes.md`: the policy, the advisory exception path,
   and which sentences are practice rather than a gate.
