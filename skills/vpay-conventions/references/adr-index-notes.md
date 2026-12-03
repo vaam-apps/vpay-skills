@@ -2,7 +2,7 @@
 
 Part of the `vpay-conventions` skill: read [SKILL.md](../SKILL.md) first. It continues [adr-index.md](adr-index.md).
 
-### Notes on 0025–0028 (0025–0027 added 2026-09-29 against vpay `a33aac61`; the 0026 bullet corrected and 0028 added 2026-10-09 against `87166eaf`)
+## Notes on 0025–0028 (0025–0027 added 2026-09-29 against vpay `a33aac61`; the 0026 bullet corrected and 0028 added 2026-10-09 against `87166eaf`)
 
 - **0025** — the write is a compare-and-swap on `customer_id IS NULL`
   (`claim_intent_customer`, in the session insert's own transaction), so a second
@@ -66,7 +66,7 @@ Part of the `vpay-conventions` skill: read [SKILL.md](../SKILL.md) first. It con
   cleanup job exists; it is checksummed and stays stale. See `vpay-merchant-api` and
   `vpay-reconciler`.
 
-### Note on 0029 (added 2026-10-17, against the vaam-apps/vpay#275 branch)
+## Note on 0029 (added 2026-10-17, against the vaam-apps/vpay#275 branch)
 
 - **0029** — accepts a decision, not a capability. On the day it was written
   the port had none of the identifiers it names, there was no `pm_…` object

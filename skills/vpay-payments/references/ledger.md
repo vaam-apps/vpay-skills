@@ -111,7 +111,7 @@ entries — `capture(merchant_id, gross, fee)` and `refund(merchant_id, amount)`
 The capture posting **is written in a shipping binary**; the refund posting has
 never run outside a test.
 
-**Capture of 5 000 XAF, no fee**
+**Capture of 5 000 XAF, no fee:**
 
 | Account            | Direction | Amount |
 | ------------------ | --------- | ------ |
@@ -124,7 +124,7 @@ of entries depend on whether a merchant is on a zero-rate plan. A fee above the
 gross is `LedgerError::Money` — vpay never posts a capture that leaves the
 merchant owing money.
 
-**Capture of 5 000 XAF with a 100 XAF platform fee**
+**Capture of 5 000 XAF with a 100 XAF platform fee:**
 
 | Account                | Direction | Amount |
 | ---------------------- | --------- | ------ |
