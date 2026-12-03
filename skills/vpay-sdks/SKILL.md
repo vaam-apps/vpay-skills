@@ -77,29 +77,7 @@ gate refuses: `references/parity.md`. Read it before editing
 
 ## The packages
 
-| Path                                    | Name                                                                          | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Published                                                                                                                                            |
-| --------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sdks/nodejs`                           | `@vaam-apps/vpay-sdk`                                                         | **Merchant** SDK for `/v1`. Since 2026-10-26 (vpay#380) it **seals every call and opens every answer**: an Ed25519 seed or a signer callback, the server's two pinned response keys, the Rust SDK's sealing code compiled to WebAssembly (`sdks/rust/wasm`), and `VpayUnsignedResponseError`/`VpayUnverifiedResponseError`. ~~`private_key_jwt` auth, the single-401 re-auth~~ (deleted, with the token cache). Also the form encoder, `verifyWebhook` and nine resources. Second entry point `./stripe` exports `createStripeHttpClient` (`createStripeAuthenticator` until 2026-10-26), with `stripe` as an **optional** peer                                                                                                                                                                                            | yes, public                                                                                                                                          |
-| `sdks/rust`                             | `vpay-sdk`                                                                    | The Rust twin. Same nine resources, same wire. Since 2026-10-26 it signs with an Ed25519 seed or an external signer and opens each answer under its pinned keys (`Error::Unsigned`, `Error::Unverified`). It **vendors** the 37-row operation table (`sdks/rust/src/contracts.rs`), so it stays publishable without the workspace, and a workspace test fails if the copy drifts from `vpay-wire`. Assertion minting, the token cache and `token_exchange` are deleted                                                                                                                                                                                                                                                                                                                                                     | **`publish = false`, deliberately** — "publishing a client for an API nobody can reach would be actively misleading". Flip it once `/v1` is deployed |
-| `sdks/stripe-js`                        | `@vaam-apps/vpay-stripe-js`                                                   | The browser **payer** surface, Stripe.js-shaped. `loadStripe`, `initEmbeddedCheckout`, `openCheckoutPopup`, `notifyCheckoutOpener`. **Zero runtime dependencies**. Since 2026-11-17 (issue #65, vpay#402) the popup completes on vpay's own `vpay:complete` (primary, pinned to `checkoutBaseUrl`'s origin) or the `success_url` → `notifyCheckoutOpener` message (fallback), once per session id; the opening page must send a `Referrer-Policy` that keeps its origin — `references/parity.md`                                                                                                                                                                                                                                                                                                                           | yes, public                                                                                                                                          |
-| `sdks/flutter/vpay_checkout_flutter`    | `vpay_checkout_flutter`                                                       | The mobile **payer** surface. **Renders the checkout as a native Flutter sheet** (`VpayCheckoutSheet`, driven by the session's server-sent `rails`) since 2026-09-17 (#189 lane 2). The payer's own browser (Custom Tab / `SFSafariViewController`, since 2026-09-16) is no longer the checkout: the **only** thing it opens is a `redirect` rail's leg, and since 2026-09-18 (#195/#200) that is vpay's own `/c/{id}/redirect` page on the checkout origin — never the hosted page, and never the rail's own URL. **Material 3 since 2026-09-17** ([vpay#198](https://github.com/vaam-apps/vpay/pull/198)), themed through `VpayCheckoutTheme` — the sheet still paints no palette of its own, but a deployment's `primary_color` may now seed its `ColorScheme`. Reports a typed result once the intent actually settles | **`publish_to: none`** (2026-09-13)                                                                                                                  |
-| `sdks/tauri/tauri-plugin-vpay-checkout` | `tauri-plugin-vpay-checkout` (crate) + `@vaam-apps/vpay-tauri-checkout` (npm) | The **Tauri v2 payer** surface, new 2026-09-22 (ADR-0023, T1–T7; it inherits ADR-0021's D1–D9 unchanged). One guest-JS state machine, three deliberately stupid hosts: a partial Custom Tab on Android, an `SFSafariViewController` on iOS, the default browser on desktop — and the **same package** is a `window.open` popup host outside Tauri, which is what "android + ios + web" meant. **The crate is its own Cargo workspace (T2), so no root gate compiles it** — see the section below before touching anything here                                                                                                                                                                                                                                                                                             | crate **`publish = false`** with a stated reason; npm package publish-ready and **published by nothing** (2026-09-22)                                |
-| `sdks/stripe-compat`                    | `@vaam-apps/vpay-stripe-compat`                                               | **Evidence, not an SDK.** Drives the real `stripe@22.6.1` package against a live compose stack. `private: true`, ships nothing, and **gets no rows in the parity matrix** — "the compat suite proves claims rather than making them"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | never                                                                                                                                                |
-
-The **three** payer surfaces are **not** additional merchant SDKs. They
-authenticate a payer's _device_ with a publishable key and a per-session
-`client_secret`, speak `/v1/browser`, and share **no capability row** with the
-merchant tables. Each has its own table in `docs/sdks/parity.md`, and the
-Tauri plugin's is a **single-column** one for the same reason the Flutter
-plugin's is: there is no second implementation to diverge from, so the table's
-job is the other direction — a `✅` names a test that exists, and everything
-without one is a dated `⛔`.
-
-**Nine** merchant resources as of 2026-09-16, in both languages:
-`payment_intents`, `checkout.sessions`, `customers`, `invoices`,
-`invoice_items`, `refunds`, `events`, `account_holders`, `balance`. (~~Eight.~~
-This page said eight beside a list of nine; corrected 2026-09-16 by counting
-`client.ts`. Nothing gates a count in prose.)
+See [references/packages.md](references/packages.md).
 
 ## Refunds: five methods each since 2026-09-16, and one trap that will bite
 
@@ -189,102 +167,11 @@ Node test checked it.
 
 ## Step A: two new parameters, one source break in Rust
 
-Since vaam-apps/vpay step A (RFC-0004 §§ 5–6, merged in vaam-apps/vpay#251). **No method
-was added**; two existing ones take more:
-
-- **`customer` on `payment_intents.list`, `checkout.sessions.list` and
-  `refunds.list`**, in both SDKs, validated by neither. An older server ignores
-  it and returns the **unfiltered** list; both SDKs' doc comments say so.
-- **`invoices.pay` takes one optional out-of-band object** (ADR-0024 D19) —
-  Rust `out_of_band: Option<OutOfBandParams>`, Node `outOfBand` — whose
-  presence puts `paid_out_of_band=true` and `out_of_band[…]` on the wire and
-  no URL. A URL beside it is refused before any request.
-- **ADR-0025 changed the `customer` doc comments in both SDKs, and nothing
-  else** (2026-09-23, vaam-apps/vpay#253; no signature, field or wire change —
-  `docs/status/merchant-sdks.md` has the row). A checkout session created with
-  `customer` on a customer-less intent now writes it onto the intent _on a
-  server that has ADR-0025_, so the intent and refund `customer` filters find
-  its payment; a server without it, or a session from before 2026-09-23, keeps
-  the customer on the session only. Neither SDK can tell which server it is
-  talking to. The comments also corrected the contradiction refusal from `409`
-  to `400` (`invalid_param` naming `customer`) — the server always answered
-  `400`. Do not add SDK logic that "reconciles" the two lists.
-
-> **BREAKING in `sdks/rust` — source, not wire.** `ListPaymentIntentsParams`,
-> `ListCheckoutSessionsParams`, `ListRefundsParams` and `PayInvoiceParams`
-> each gained a public field, so a struct literal naming every field with no
-> `..Default::default()` stops compiling (`E0063`). A three-field
-> `ListPaymentIntentsParams { … }` literal is the likeliest casualty.
-> Constructors, `Default::default()` and `..Default::default()` are
-> unaffected, and the bytes on the wire are the same. **`sdks/nodejs` is not
-> breaking.** Recorded in `sdks/rust/README.md` § Status.
-
-**Node's first camelCase request fields are deliberate:** `outOfBand` and
-`receivedAt`, by the maintainer's decision of 2026-09-23. Do not "fix" either
-SDK to match the other. Shapes, counts and the corrected parity note:
-[references/parity.md](references/parity.md) § "Step A".
+See [references/step-a.md](references/step-a.md).
 
 ## A path `id` that is empty or only dots is refused (2026-10-21)
 
-Since vaam-apps/vpay#306 (2026-10-21); absent from any vpay older than that.
-Both merchant SDKs put a caller's id into a URL path through **one helper
-each** — `path_segment(id)?` in `sdks/rust/src/resources.rs` and
-`pathSegment(id)` in `sdks/nodejs/src/validate.ts` — and it refuses `""` and
-any id made only of dots before anything is sent, the token request included:
-`Error::InvalidParams { param: "id", .. }` in Rust, a
-`VpayInvalidParamsError` with `param === "id"` in Node (a bare `TypeError`
-until vaam-apps/vpay#315, later the same day), one fixed message that never
-quotes the id. Escaping could not do this, because
-the URL parser under each SDK reads `%2E%2E` as `..`: before the fix,
-`customers.del("..")` was a `DELETE /v1/`. What vpay answered for each method
-is on vpay's `docs/status/verification/2026-10-21-sdk-dot-segment-ids.md`.
-
-- **A new method that takes an id calls the helper and gets a line in both
-  test lists**, `every_id_taking_call` (`sdks/rust/tests/resources.rs`) and
-  `everyIdTakingCall` (`sdks/nodejs/src/client.test.ts`). Never interpolate
-  `percent_encode(id)` or `encodeURIComponent(id)` directly. Both tests count
-  the id-taking methods off the source text and fail when the list is
-  shorter, and both pin **21**; move that number and the prose citing it
-  together.
-- **`...` and longer runs are refused by decision**, the same one the
-  server-side port's `vpay_provider::http::path_segment` took on 2026-10-20
-  (`vpay-provider-adapters`). They are not dot segments to either URL
-  standard. Do not relax the guard to `""`, `.` and `..`: a mutation that did
-  is one of the cases the tests were checked against.
-- ~~**Node's `TypeError` is deliberate.** It matches the amount refusal, and
-  the dated `⛔` "the refusal is one of this SDK's own error types" covers
-  both.~~ **Corrected 2026-10-21, later the same day (vaam-apps/vpay#315):
-  every local refusal in `sdks/nodejs` is a `VpayInvalidParamsError` now**:
-  amount, id, the form encoder's, and `invoices.pay`'s URL beside
-  `outOfBand`. The class `extends VpayError` and carries `param`, and the
-  `⛔` is closed. A new refusal in Node throws
-  `new VpayInvalidParamsError(param, detail)`, never `TypeError` and never a
-  bare `Error`. Its `message` is Rust's `Display`,
-  `invalid request parameter {param}: {detail}`. It is **not** a `TypeError`
-  and cannot be one, because a class has one superclass. Code that matched
-  `instanceof TypeError` broke on purpose (that PR's title carries `!`). Do
-  not "restore" the old behaviour by making `VpayError` extend `TypeError`,
-  which would make every error the package throws one.
-- **It is a behaviour change, not a signature change.** Every method already
-  returned `Result<_, Error>` / a `Promise`, and `InvalidParams` already
-  existed. A caller who saw a `404` for these inputs now gets the local
-  refusal. Both READMEs' § Status say so.
-- **The payer surfaces are not exposed, by construction and, since
-  2026-10-21, by test.** `@vaam-apps/vpay-stripe-js`'s `parseClientSecret`
-  and the Flutter plugin's `_tryParseClientSecret` take the id out of a client
-  secret and require it to start with `pi_` or `cs_` and be longer than that
-  prefix. That rule is the only thing keeping `.` and `..` out of a
-  `/v1/browser` path, because escaping leaves dots alone. The Tauri plugin
-  builds no path of its own: its guest-JS calls stripe-js. Since
-  vaam-apps/vpay#309, tests drive every method that builds a path, the
-  embedded frame's `/e/{id}` included, through sixteen such secrets and
-  assert nothing is sent. The list is
-  `sdks/stripe-js/src/testing/unroutable-secrets.ts`, with a copy in
-  `sdks/flutter/vpay_checkout_flutter/test/browser_client_test.dart`. Other
-  tests pin that an id carrying `/../` stays one segment. A new payer method
-  that builds a path gets a line in those tests, and a new refused shape
-  goes in both lists. _(This said "No test there names a dot segment, so
-  loosening that prefix check would reopen it silently" until 2026-10-21.)_
+See [references/path-ids.md](references/path-ids.md).
 
 ## Parity is per capability, not per method name or per shape
 
@@ -344,82 +231,28 @@ in `references/generated-code.md`.
 
 ## The Tauri plugin: what an agent must know before touching it
 
-All 2026-09-22, and all caveat rather than tour — the tour is
-`references/tauri-plugin.md`, which you should read before editing anything
-under `sdks/tauri/`.
-
-- **No root gate compiles the Rust, and none compiles the Kotlin or the Swift
-  either.** The crate carries its own empty `[workspace]` table (T2), so
-  `cargo nextest run --workspace`, `just clippy`, `just deny`,
-  `verify-no-mocks`'s `cargo metadata` sweep and `verify-serde` (which scans
-  `backends/crates` only) all walk past it. The only commands in the
-  repository that build it are `just test-tauri-rust`,
-  `just clippy-tauri-rust` and `just check-tauri-mobile` — each driving cargo
-  through `--manifest-path`, and **none of the three in `just ci` or
-  `just verify`** (T7: the CI image has no `libwebkit2gtk-4.1-dev`, no Android
-  SDK/NDK and no Xcode). `just test-tauri-js` is a scoped convenience. The
-  **TypeScript** half is the one genuinely gated part: `pnpm-workspace.yaml`
-  names `sdks/tauri/*`, so `pnpm -r typecheck|lint|test` reaches it through
-  `just lint-web`/`just test-web` with no recipe change. The Kotlin and the
-  Swift **do** now compile and link — but only inside `examples/tauri-checkout`
-  (`tauri android build` / `tauri ios build`, both exit 0 on 2026-09-22), run
-  by a human, never by a gate — and the example's own `src-tauri/` is the
-  ungated slice (its TypeScript does run in `pnpm -r`; its Rust, lockfile and
-  `dev` script are in 0 recipes, 0 workflows and 0 xtasks, which is how
-  vpay#241's two bugs stayed green — `references/tauri-plugin.md`).
-- **The state machine is guest-JS (T1)**, so **a change to D1 or D4 behaviour
-  is a TypeScript change.** The Rust, Kotlin and Swift hosts hold no rule
-  about money; their whole vocabulary is
-  `{ outcome: "dismissed" | "stopUrlReached", reachedUrl }`, once per `show`,
-  with no `succeeded`/`canceled`/`failed` on that wire at all.
-- **iOS cannot produce `stopUrlReached` (T6)** — not "unverified",
-  unreachable. tauri-v2.11.6's Swift `Plugin` base class exposes no
-  app-delegate hook, and Tauri's own `deep-link` plugin ships no `ios/` at
-  all. **Every iOS checkout ends `dismissed`**, which D1/D4 make correct;
-  `matchesStopUrl`/`handleUniversalLink` exist and nothing calls them. Do not
-  "fix" this by deleting them or by inventing a hook.
-- **Desktop has no dismissal signal at all (T4)**, by decision. `dismiss()` is
-  the only trigger. The Flutter macOS host shipped a focus-regained signal
-  once and removed it on 2026-09-16; do not re-invent it here.
-- **`verify-sdk-parity` cannot cite a test whose title contains `|`.** Its
-  table reader splits a row on every raw `|` with no escape handling, and two
-  live cases in `guest-js/host-tauri.test.ts` assert the invoke names
-  `plugin:vpay-checkout|show` / `|dismiss`. Both pass; neither can appear in a
-  cell, and the parity table says so in prose instead. **Do not rename a test
-  to suit the parser.**
-- **`permissions/autogenerated/` and `permissions/schemas/` are tracked build
-  output.** `tauri_plugin::Builder` rewrites them on **every** `cargo build`,
-  and they are in `.prettierignore` because a formatted copy is un-formatted
-  again by the next build. Commit what the generator wrote.
-- **swift-rs compiles the Swift for iOS 13.0** unless
-  `IPHONEOS_DEPLOYMENT_TARGET` or a consuming app's
-  `bundle.iOS.minimumSystemVersion` says otherwise, and the host needs 15.0
-  for `sheetPresentationController`: `cargo check --target aarch64-apple-ios`
-  failed **exit 101** until an `if #available(iOS 15.0, *)` guard landed in
-  `VpayCheckoutExternalBrowserSession.swift`. **That guard is load-bearing.**
-- **The guest-JS depends on `@vaam-apps/vpay-stripe-js`** (`workspace:*`, T3)
-  and every npm script chains a `deps` script that builds it first — its types
-  resolve through `exports` to `dist/`. A bare `tsc` there fails for that
-  reason and no other.
-- **Quote `VITE_VPAY_SESSION_URL` in any dotenv file.** A session URL's
-  fragment **is** the session secret, and vite reads an unquoted `#` as a
-  comment and silently drops it — the symptom is `unresolved` with
-  `invalid_request` and nothing reaching the server, which reads as a broken
-  plugin and is a broken `.env` line (2026-09-22).
+See [references/tauri-before-you-touch.md](references/tauri-before-you-touch.md).
 
 ## More
 
 - `references/parity.md` — how to write a row, all three directions of the
   gate, and the measured holes each direction closed. **Read this before
   editing the matrix.**
+- [references/parity-step-a-the-rows.md](references/parity-step-a-the-rows.md) — continues `references/parity.md`: Step A: the rows it moved.
 - `references/stripe-compat.md` — using the official Stripe SDKs against vpay:
   the one seam, and the divergences an integration actually hits.
+- [references/stripe-compat-the-divergences-an-integration.md](references/stripe-compat-the-divergences-an-integration.md) — continues `references/stripe-compat.md`: The divergences an integration actually hits.
+- [references/stripe-compat-status-and-what-must.md](references/stripe-compat-status-and-what-must.md) — continues `references/stripe-compat.md`: Status, and what must not be read as proven.
 - `references/flutter-plugin.md` — the payer plugin's three architectures
   (WebView → payer's browser → native sheet), which one is current, the
   screen machine and what still has no native analogue.
+- [references/flutter-plugin-remember-this-number-on.md](references/flutter-plugin-remember-this-number-on.md) — continues `references/flutter-plugin.md`: "Remember this number on this device" — page memory (2026-09-17/18).
+- [references/flutter-plugin-gates-2026-09-17.md](references/flutter-plugin-gates-2026-09-17.md) — continues `references/flutter-plugin.md`: Gates, 2026-09-17 (docs/status/verification/2026-09-17-flutter-native-sheet.md).
 - `references/tauri-plugin.md` — the Tauri v2 payer plugin: the shape, the
   wire between guest-JS and the four hosts, T1–T7 with the reason for each,
   the dated gaps, and which `just` recipe proves what. **Read it before
   editing anything under `sdks/tauri/`.**
+- [references/tauri-plugin-gate-and-tooling-facts.md](references/tauri-plugin-gate-and-tooling-facts.md) — continues `references/tauri-plugin.md`: Gate and tooling facts that will cost you time.
+- [references/tauri-plugin-the-example-app-the.md](references/tauri-plugin-the-example-app-the.md) — continues `references/tauri-plugin.md`: The example app, the real builds, and the two runs (2026-09-22).
 - `references/generated-code.md` — pigeon and ZenStack, and the hand-added line
   that regeneration will silently drop.
