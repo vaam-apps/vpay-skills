@@ -33,6 +33,11 @@ Those pull in different directions, and when they do, the briefing wins:
    (the gate refuses orphans, because a page nothing links is a page no agent
    opens).
 
+   No Markdown page may be over 2,400 words, about a 10-minute read;
+   `tools/check-page-length.mjs` fails on one. A long `SKILL.md` keeps its
+   warnings and negative claims, and moves whole sections of depth into a
+   reference page it links.
+
    **Four pages knowingly exceed this, decided 2026-09-16 and recorded rather
    than quietly normalised:** `vpay-mtn-momo` (370), `vpay-orange-money` (312),
    `vpay-provider-adapters` (278) and `vpay-payments` (267). Each is long

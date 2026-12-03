@@ -90,10 +90,15 @@ today and an escape hatch nobody needs is the one that gets used."
 
 - [references/errors.md](references/errors.md) — the three tiers, `Category` as
   the whole policy table, why delegation is wholesale, and how to add an error.
+- [references/errors-boundaries.md](references/errors-boundaries.md) — continues `references/errors.md`: Boundaries.
 - [references/serde.md](references/serde.md) — what "spelling the wire
   convention" means, and the two-directional exemption table.
 - [references/adr-index.md](references/adr-index.md) — every ADR in one line,
   and the decisions still open.
+- [references/adr-index-0020-to-0037.md](references/adr-index-0020-to-0037.md) — continues `references/adr-index.md`: The ADR index, 0020 to 0037.
+- [references/adr-index-notes.md](references/adr-index-notes.md) — continues `references/adr-index.md`: Notes on ADRs 0025 to 0029.
+- [references/adr-index-not-accepted-read-the.md](references/adr-index-not-accepted-read-the.md) — continues `references/adr-index.md`: Not accepted — read the status line before you build on it.
+- [references/adr-index-the-duplicate-adr-number.md](references/adr-index-the-duplicate-adr-number.md) — continues `references/adr-index.md`: The duplicate ADR number — resolved 2026-09-16.
 
 ## Architecture rules
 
