@@ -7,6 +7,24 @@
     "vpayCommitDate": "2026-09-29",
     "verifiedAt": "2026-09-29"
   },
+  "archive": {
+    "//": "vpay's long docs left the repository on 2026-12-03 (the maintainers' private records hold them now). A claim under one of these prefixes is checked at this commit, the last that holds it; docs/flows/, the feature index, is read from it too once vpay no longer has it. Needs a full clone (verify.yml fetches one).",
+    "vpayRef": "1deb2873dfda4398b2438dd5498b6264681b7d34",
+    "prefixes": [
+      "docs/adr",
+      "docs/flows",
+      "docs/plans",
+      "docs/reference",
+      "docs/rfc",
+      "docs/runbooks",
+      "docs/security",
+      "docs/status",
+      "docs/status.md",
+      "docs/open-decisions.md",
+      "docs/sdks/parity.md",
+      "docs/api/mcp-parity.md"
+    ]
+  },
   "skills": {
     "vpay": {
       "covers": [

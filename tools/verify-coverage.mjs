@@ -280,9 +280,30 @@ for (const skill of Object.keys(coverage.skills)) {
 
 // ------------------------------------------------- skills -> vpay (paths live)
 
+// A page that left vpay on 2026-12-03 is checked at the archive commit, the last
+// one that holds it (coverage.json's "archive").
+const archive = coverage.archive ?? {};
+const archived = (p) =>
+  (archive.prefixes ?? []).some((x) => p === x || p.startsWith(`${x}/`));
+const existsAtArchive = (p) => {
+  if (!archive.vpayRef || !archived(p)) return false;
+  try {
+    execFileSync(
+      "git",
+      ["-C", vpay, "cat-file", "-e", `${archive.vpayRef}:${p}`],
+      {
+        stdio: "ignore",
+      },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 for (const [skill, entry] of Object.entries(coverage.skills)) {
   for (const p of entry.covers ?? []) {
-    if (!existsSync(join(vpay, p))) {
+    if (!existsSync(join(vpay, p)) && !existsAtArchive(p)) {
       note(
         `coverage.json: skill "${skill}" claims ${p}, which does not exist in ` +
           `${vpay}. Either the path moved (update the claim AND the skill ` +
@@ -317,7 +338,26 @@ const walk = (dir, prefix) =>
         : [],
   );
 
-const flows = walk(flowsDir, "docs/flows");
+// Once docs/flows/ has left vpay, the index is the one at the archive commit.
+const archivedFlows = () =>
+  execFileSync(
+    "git",
+    ["-C", vpay, "ls-tree", "-r", "--name-only", archive.vpayRef, "docs/flows"],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .filter(
+      (f) =>
+        f.endsWith(".md") &&
+        !f.endsWith("/README.md") &&
+        f !== "docs/flows/README.md",
+    );
+
+const flows = existsSync(flowsDir)
+  ? walk(flowsDir, "docs/flows")
+  : archive.vpayRef
+    ? archivedFlows()
+    : [];
 
 const exempt = new Set(coverage.exempt ?? []);
 
